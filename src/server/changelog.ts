@@ -27,6 +27,15 @@ export function buildInfo(): { version: string; commit: string; date: string } {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-07",
+    commit: "c526339",
+    title: "Megújult bejelentkező oldal",
+    items: [
+      "A kezdőoldal és az admin felület bejelentkezése új, egységes kinézetet kapott: ikon, köszöntés, kártya, „Bejelentkezés Microsoft fiókkal” gomb.",
+      "Admin: a hibás admin kulcsot a felület azonnal jelzi, és nem menti el.",
+    ],
+  },
+  {
     date: "2026-11-12",
     commit: "320204c",
     title: "Vectory: cikktörzs-lekérdezés",
