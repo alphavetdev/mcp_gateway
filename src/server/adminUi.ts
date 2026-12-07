@@ -1,3 +1,5 @@
+import { LOGIN_STYLE, LOGIN_ICON_SVG, MS_LOGO_SVG, SPINNER_SVG } from "./portalUi.js";
+
 /** Self-contained Hungarian admin dashboard: Beallitasok / Toolok / Naplo. */
 export const ADMIN_HTML = `<!doctype html>
 <html lang="hu">
@@ -40,9 +42,43 @@ export const ADMIN_HTML = `<!doctype html>
   dialog::backdrop { background: rgba(0,0,0,.35); }
   .acc-summary { font-size: .8rem; line-height: 1.35; }
   .badge.b { background: #6d4c4122; color: #6d4c41; } @media (prefers-color-scheme: dark) { .badge.b { color: #d7ccc8; } }
+  /* No admin access yet: only the login screen is shown (see renderLogin). */
+  body.locked { padding: 0; max-width: none; }
+  body.locked > :not(#loginview):not(script):not(dialog) { display: none; }
+  #loginview .login-group { display: grid; gap: 1rem; }
+  #loginview [hidden] { display: none; }
 </style>
+${LOGIN_STYLE}
 </head>
 <body>
+<main class="login-screen" id="loginview" hidden>
+  <div class="login-col">
+    <div class="login-head">
+      <div class="login-icon" aria-hidden="true">AV</div>
+      <h1>AV MCP Gateway – Admin</h1>
+      <p>Üdvözöljük!</p>
+    </div>
+    <div class="login-card">
+      <p class="login-note" id="l-who" hidden></p>
+      <p class="login-note" id="l-noentra" hidden>Entra ID még nincs beállítva — első beállítás az admin kulccsal.</p>
+      <div class="login-group" id="l-ms" hidden>
+        <a class="login-ms" href="/login?next=/admin">${MS_LOGO_SVG}<span>Bejelentkezés Microsoft fiókkal</span></a>
+        <p class="login-note">Admin jogú Microsoft-fióknál nem kell kulcs.</p>
+        <div class="login-or">vagy</div>
+      </div>
+      <form class="login-group" id="l-form" onsubmit="loginWithKey(event)">
+        <div class="login-field">
+          <label for="l-key">Admin kulcs</label>
+          <input id="l-key" type="password" autocomplete="current-password" placeholder="ADMIN_KEY" required>
+        </div>
+        <div class="login-error" id="l-error" role="alert" hidden></div>
+        <button class="login-btn" id="l-btn" type="submit">${LOGIN_ICON_SVG}${SPINNER_SVG}<span id="l-btn-text">Belépés</span></button>
+      </form>
+      <p class="login-note" id="l-logout" hidden><a href="/logout">Kijelentkezés</a></p>
+    </div>
+    <p class="login-foot"><a href="/">← Kezdőoldal</a> · <a href="/ujdonsagok">Újdonságok</a></p>
+  </div>
+</main>
 <h1>AV MCP Gateway – Admin</h1>
 <div class="muted">Read broadly, write narrowly · <a href="/">← Kezdőoldal</a> · <a href="/ujdonsagok">Újdonságok</a></div>
 <div class="keybar" id="authbar">
@@ -296,7 +332,43 @@ async function loadMe(){
     bar.innerHTML = (ME.entraConfigured ? '<a class="sec" style="padding:.4rem .9rem;border:1px solid currentColor;border-radius:.5rem;text-decoration:none;color:inherit" href="/login?next=/admin">🔑 Bejelentkezés Microsoft-fiókkal</a> <span class="muted">(adminként nem kell kulcs)</span>' : '<span class="muted">Entra ID még nincs beállítva — első beállítás az admin kulccsal:</span>');
     kb.style.display = 'flex'; document.getElementById('keybtn').textContent = 'Belépés kulccsal';
   }
+  renderLogin();
   return ME;
+}
+/** Without admin access (no admin session, no admin key) only the login screen is shown. */
+function renderLogin(){
+  const locked = !(ME.isAdmin || ME.viaKey || localStorage.adminKey);
+  document.body.classList.toggle('locked', locked);
+  document.getElementById('loginview').hidden = !locked;
+  if (!locked) return;
+  const claim = ME.loggedIn && !ME.isAdmin;
+  const who = document.getElementById('l-who');
+  who.hidden = !claim;
+  if (claim) who.innerHTML = 'Bejelentkezve: <b>' + esc(ME.name || ME.upn) + '</b> — nem admin. Kérj admin jogot egy admintól, vagy add meg az admin kulcsot, és adminná válsz.';
+  document.getElementById('l-ms').hidden = claim || !ME.entraConfigured;
+  document.getElementById('l-noentra').hidden = claim || !!ME.entraConfigured;
+  document.getElementById('l-logout').hidden = !claim;
+  document.getElementById('l-btn-text').textContent = claim ? 'Adminná válok az admin kulccsal' : 'Belépés';
+}
+async function loginWithKey(ev){
+  ev.preventDefault();
+  const input = document.getElementById('l-key'); const err = document.getElementById('l-error'); const btn = document.getElementById('l-btn');
+  err.hidden = true; btn.disabled = true; btn.classList.add('busy');
+  try {
+    if (ME.loggedIn && !ME.isAdmin) {
+      await api('/admin/api/claim-admin', { method: 'POST', body: JSON.stringify({ key: input.value }) });
+    } else {
+      localStorage.adminKey = input.value;
+      const me = await api('/admin/api/me');
+      if (!me.isAdmin && !me.viaKey) {
+        delete localStorage.adminKey;
+        throw new Error(me.keyConfigured ? 'Hibás admin kulcs.' : 'Az admin kulcs (ADMIN_KEY) nincs beállítva a szerveren.');
+      }
+    }
+    input.value = '';
+    await loadMe(); loadAll();
+  } catch(e) { err.textContent = e.message; err.hidden = false; }
+  finally { btn.disabled = false; btn.classList.remove('busy'); }
 }
 async function saveKey(){
   const key = document.getElementById('key').value;

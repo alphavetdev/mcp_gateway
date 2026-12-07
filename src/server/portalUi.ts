@@ -209,32 +209,102 @@ export function renderPortal(s: PortalState): string {
   return renderSignedIn(s);
 }
 
-/** Signed-out landing: brand, one sentence, the login button. Nothing else. */
+/** Signed-out landing: the login screen (icon tile, name, card with the Microsoft button). */
 function renderSignedOut(s: PortalState): string {
   return `<!doctype html>
 <html lang="hu">
 <head>
 ${renderHead("AV MCP Gateway")}
+${LOGIN_STYLE}
 </head>
 <body class="signedout">
-${renderNav("/", { minimal: true })}
-<main class="hero">
-  <div class="mark">AV</div>
-  <h1>AV MCP Gateway</h1>
-  <p class="lede">Az Alpha-Vet vállalati rendszerei (Microsoft 365, Salesforce) AI-kliensek számára,
-  a saját fiókod jogosultságaival, naplózva.</p>
-  ${s.loginError ? `<p class="fail">Sikertelen bejelentkezés: ${esc(s.loginError)}</p>` : ""}
-  ${
-    s.configured
-      ? `<p><a class="btn big" href="/login">Bejelentkezés Microsoft-fiókkal</a></p>
-  <p class="muted">A bejelentkezés után látod, mihez fér hozzá az AI, és hogyan kötöd be a ChatGPT-t, a Claude-ot vagy a Claude Code-ot.</p>`
-      : `<p class="fail">A szerver Entra ID beállítása még hiányzik — először az <a href="/admin">admin felületen</a> kell konfigurálni.</p>`
-  }
+<main class="login-screen">
+  <div class="login-col">
+    <div class="login-head">
+      <div class="login-icon" aria-hidden="true">AV</div>
+      <h1>AV MCP Gateway</h1>
+      <p>Üdvözöljük!</p>
+    </div>
+    <div class="login-card">
+      ${s.loginError ? `<div class="login-error" role="alert">Sikertelen bejelentkezés: ${esc(s.loginError)}</div>` : ""}
+      ${
+        s.configured
+          ? `<a class="login-ms" href="/login">${MS_LOGO_SVG}<span>Bejelentkezés Microsoft fiókkal</span></a>
+      <p class="login-note">A bejelentkezés után látod, mihez fér hozzá az AI, és hogyan kötöd be a ChatGPT-t, a Claude-ot vagy a Claude Code-ot.</p>`
+          : `<div class="login-error" role="alert">A szerver Entra ID beállítása még hiányzik — először az <a href="/admin">admin felületen</a> kell konfigurálni.</div>`
+      }
+    </div>
+    <p class="login-foot">Az Alpha-Vet vállalati rendszerei (Microsoft 365, Salesforce) AI-kliensek számára,
+    a saját fiókod jogosultságaival, naplózva.</p>
+    <p class="login-foot">av-mcp-gateway ${esc(buildInfo().version)} · <a href="/healthz">Állapot</a></p>
+  </div>
 </main>
-<footer class="muted">av-mcp-gateway ${esc(buildInfo().version)} · <a href="/healthz">Állapot</a></footer>
 </body>
 </html>`;
 }
+
+/** Four-colour Microsoft logo for the "Bejelentkezés Microsoft fiókkal" button. */
+export const MS_LOGO_SVG = `<svg class="ms-logo" width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>`;
+/** lucide "log-in" and "loader-2" icons (inline, no dependency). */
+export const LOGIN_ICON_SVG = `<svg class="ico-login" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>`;
+export const SPINNER_SVG = `<svg class="ico-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+
+/**
+ * Login screen styles, shared by the portal and the admin page. Self-contained: its colour tokens are
+ * scoped to .login-screen (same palette as PORTAL_STYLE, light and dark), so the admin page can use it too.
+ */
+export const LOGIN_STYLE = `<style>
+  .login-screen {
+    --l-bg: #f3f5f8; --l-card: #ffffff; --l-ink: #1b2130; --l-muted: #5b6474; --l-line: #d5dae3; --l-hover: #e9edf3;
+    --l-primary: #1f5f8b; --l-primary-ink: #ffffff; --l-error: #a3332e; --l-input: #ffffff;
+    flex: 1; width: 100%; max-width: none; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem 1rem; box-sizing: border-box;
+    background: linear-gradient(to bottom right, var(--l-bg), var(--l-bg), color-mix(in srgb, var(--l-primary) 5%, var(--l-bg)));
+    color: var(--l-ink); font-size: 15px; line-height: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    .login-screen {
+      --l-bg: #11151c; --l-card: #181d26; --l-ink: #e5e9f0; --l-muted: #98a2b3; --l-line: #2b3340; --l-hover: #1f2530;
+      --l-primary: #6fb0df; --l-primary-ink: #0e1620; --l-error: #e5766f; --l-input: #11151c;
+    }
+  }
+  .login-screen[hidden] { display: none; }
+  .login-screen *, .login-screen *::before, .login-screen *::after { box-sizing: border-box; }
+  .login-col { width: 100%; max-width: 24rem; }
+  .login-head { text-align: center; margin-bottom: 2rem; }
+  .login-icon { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; margin-bottom: 1rem;
+    background: color-mix(in srgb, var(--l-primary) 10%, transparent); color: var(--l-primary);
+    font-family: "Archivo", system-ui, sans-serif; font-weight: 700; font-size: 1.25rem; letter-spacing: .02em; }
+  .login-head h1 { font-size: 1.5rem; line-height: 2rem; font-weight: 700; letter-spacing: -.025em; margin: 0; color: var(--l-ink); }
+  .login-head p { margin: .25rem 0 0; color: var(--l-muted); font-size: .95rem; }
+  .login-card { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 16px; padding: 2rem; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: grid; gap: 1rem; }
+  .login-card p { margin: 0; }
+  .login-ms { display: flex; align-items: center; justify-content: center; gap: .75rem; width: 100%; height: 44px; padding: 0 1rem; border-radius: 8px;
+    border: 1px solid var(--l-line); background: var(--l-card); color: var(--l-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+  .login-ms:hover { background: var(--l-hover); }
+  .login-ms:focus-visible, .login-btn:focus-visible, .login-field input:focus-visible { outline: 2px solid var(--l-primary); outline-offset: 2px; }
+  .ms-logo { flex: none; }
+  .login-or { display: flex; align-items: center; gap: .75rem; color: var(--l-muted); font-size: .75rem; }
+  .login-or::before, .login-or::after { content: ""; flex: 1; border-top: 1px solid var(--l-line); }
+  .login-field { display: grid; gap: .5rem; }
+  .login-field label { font-size: .875rem; font-weight: 500; color: var(--l-ink); }
+  .login-field input { width: 100%; height: 40px; padding: 0 .75rem; border-radius: 8px; border: 1px solid var(--l-line); background: var(--l-input); color: var(--l-ink); font: inherit; font-size: .9rem; }
+  .login-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; height: 40px; border: 0; border-radius: 8px;
+    background: var(--l-primary); color: var(--l-primary-ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .login-btn:hover { background: color-mix(in srgb, var(--l-primary) 90%, #000); }
+  .login-btn:disabled { opacity: .6; cursor: default; }
+  .login-btn .ico-spin, .login-btn.busy .ico-login { display: none; }
+  .login-btn.busy .ico-spin { display: inline; animation: login-spin 1s linear infinite; }
+  @keyframes login-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .login-btn.busy .ico-spin { animation-duration: 3s; } }
+  .login-error { border-radius: 6px; padding: .75rem; font-size: .875rem; background: color-mix(in srgb, var(--l-error) 10%, transparent); color: var(--l-error); }
+  .login-error[hidden] { display: none; }
+  .login-error a { color: inherit; }
+  .login-note { font-size: .85rem; color: var(--l-muted); }
+  .login-note a, .login-foot a { color: var(--l-primary); }
+  .login-foot { text-align: center; font-size: .82rem; color: var(--l-muted); margin: 1rem 0 0; }
+  .login-foot + .login-foot { margin-top: .4rem; }
+</style>`;
 
 /** Signed-in landing: identity, platform tiles, access description, client setup, what's new. */
 function renderSignedIn(s: PortalState): string {
@@ -643,10 +713,6 @@ export const PORTAL_STYLE = `<style>
   .card details:first-child:last-of-type { border-bottom: 0; padding-bottom: 0; }
 
   body.signedout { min-height: 100vh; display: flex; flex-direction: column; }
-  body.signedout main.hero { text-align: center; padding-top: 3.5rem; max-width: 560px; flex: 1; }
-  body.signedout .hero .mark { width: 56px; height: 56px; border-radius: 14px; font-size: 1.3rem; margin-bottom: 1rem; }
-  body.signedout .hero h1 { font-size: 2rem; }
-  body.signedout .lede { font-size: 1.05rem; margin: .8rem auto 1.4rem; max-width: 46ch; }
 
   footer { max-width: 860px; margin: 0 auto; padding: 0 1.25rem 2rem; font-size: .85rem; color: var(--muted); }
   footer a { color: inherit; }
