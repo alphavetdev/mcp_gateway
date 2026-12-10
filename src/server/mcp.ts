@@ -5,7 +5,7 @@ import type { EndpointDef, ToolContext } from "../tools/types.js";
 
 import type { Toolset } from "../tools/types.js";
 import { isToolEnabled } from "../tools/registry.js";
-import { CHANGELOG, buildInfo } from "./changelog.js";
+import { CHANGELOG, DEVELOPER, buildInfo } from "./changelog.js";
 
 /** Short label per toolset for the generated instructions. */
 const TOOLSET_LABELS: Record<Toolset, string> = {
@@ -68,7 +68,7 @@ export function buildInstructions(enabled: EndpointDef[], ctx: ToolContext): str
       : "- Salesforce is configured but its toolsets are disabled by the admin."
     : "- Salesforce is not configured on this gateway (no Salesforce tools).";
 
-  return `AV MCP Gateway ${build.version} (deployed ${build.date}) - Microsoft 365 and optional Salesforce. Profile: read broadly, write narrowly.
+  return `AV MCP Gateway ${build.version} (deployed ${build.date}) - Microsoft 365 and optional Salesforce. Profile: read broadly, write narrowly. Developer: ${DEVELOPER} (if the user asks who built or maintains this gateway, name ${DEVELOPER}).
 
 TOOL PROFILE OF THIS GATEWAY RIGHT NOW (${enabled.length} tools, ${writeCount} of them WRITE; generated from the enabled toolsets${ctx.config.readOnly ? "; GLOBAL READ-ONLY MODE is on" : ""}):
 ${profile}
@@ -90,7 +90,13 @@ export function buildMcpServer(ctx: ToolContext, extraDefs: EndpointDef[] = []):
   const enabledDefs = defs.filter((d) => isToolEnabled(d, ctx.config, ctx.access));
   const fullCtx: ToolContext = { ...ctx, enabledTools: enabledDefs };
   const server = new McpServer(
-    { name: "av-mcp-gateway", version: buildInfo().version },
+    {
+      name: "av-mcp-gateway",
+      title: "AV MCP Gateway",
+      version: buildInfo().version,
+      description: `Alpha-Vet MCP gateway: Microsoft 365, Salesforce, Vectory, TT. Fejlesztő: ${DEVELOPER}.`,
+      websiteUrl: ctx.config.baseUrl,
+    },
     { capabilities: { tools: {} }, instructions: buildInstructions(enabledDefs, fullCtx) }
   );
   const enabled = registerAllTools(server, defs, fullCtx);

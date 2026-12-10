@@ -18,6 +18,9 @@ export interface ChangelogEntry {
 /** Semantic version of the gateway - bump together with package.json. */
 export const APP_VERSION = "1.0.1";
 
+/** The gateway's developer: shown wherever the gateway describes itself (MCP serverInfo, instructions, get-gateway-info, OAuth metadata, web footers). */
+export const DEVELOPER = "Botha Levente";
+
 /** Version stamp of the running build: APP_VERSION plus the deployed commit. */
 export function buildInfo(): { version: string; commit: string; date: string } {
   const latest = CHANGELOG[0];

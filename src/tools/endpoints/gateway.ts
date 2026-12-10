@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { EndpointDef } from "../types.js";
-import { CHANGELOG, buildInfo } from "../../server/changelog.js";
+import { CHANGELOG, DEVELOPER, buildInfo } from "../../server/changelog.js";
 
 /**
  * Gateway self-description. Always registered (no toolset switch, no provider
@@ -35,6 +35,8 @@ export const gatewayEndpoints: EndpointDef[] = [
       const build = buildInfo();
       return {
         name: "av-mcp-gateway",
+        title: "AV MCP Gateway",
+        developer: DEVELOPER,
         version: build.version,
         build: { commit: build.commit, deployed: build.date },
         readOnlyMode: ctx.config.readOnly,

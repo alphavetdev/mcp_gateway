@@ -1,6 +1,6 @@
 /** Landing page: Microsoft login, identity self-check, connector onboarding. */
 import type { EndpointDef, Toolset } from "../tools/types.js";
-import { CHANGELOG, buildInfo } from "./changelog.js";
+import { CHANGELOG, DEVELOPER, buildInfo } from "./changelog.js";
 import type { ImapAccountInfo } from "../imap/store.js";
 
 export interface PortalState {
@@ -377,7 +377,7 @@ ${whatsNewCard}
 </main>
 <footer class="muted">
   <a href="/ujdonsagok">Újdonságok</a>${u.isAdmin ? ` · <a href="/admin">Admin felület</a>` : ""} · <a href="/healthz">Állapot</a> · av-mcp-gateway ${esc(buildInfo().version)}
-  <div>By Botha Levente @alphavet 2026</div>
+  <div>Fejlesztő: ${esc(DEVELOPER)} · @alphavet 2026</div>
 </footer>
 </body>
 </html>`;

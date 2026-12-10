@@ -10,7 +10,7 @@ import { AuditLogger } from "../audit/audit.js";
 import { buildMcpServer } from "./mcp.js";
 import { ADMIN_HTML } from "./adminUi.js";
 import { renderPortal, buildCapabilities, renderNav, renderHead } from "./portalUi.js";
-import { renderChangelogPage, buildInfo } from "./changelog.js";
+import { renderChangelogPage, buildInfo, DEVELOPER } from "./changelog.js";
 import { effectiveAccess, type UserAccess } from "../users.js";
 import { allEndpoints } from "../tools/endpoints/all.js";
 import { loadTtEndpoints } from "../tools/endpoints/tt.js";
@@ -413,6 +413,7 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
       authorization_servers: [cfg.baseUrl],
       bearer_methods_supported: ["header"],
       scopes_supported: [`api://${cfg.clientId}/access_as_user`],
+      resource_name: `AV MCP Gateway (fejlesztő: ${DEVELOPER})`,
       resource_documentation: `${cfg.baseUrl}/admin`,
     });
   });

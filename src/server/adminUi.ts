@@ -1,4 +1,5 @@
 import { LOGIN_STYLE, LOGIN_ICON_SVG, MS_LOGO_SVG, SPINNER_SVG } from "./portalUi.js";
+import { DEVELOPER } from "./changelog.js";
 
 /** Self-contained Hungarian admin dashboard: Beallitasok / Toolok / Naplo. */
 export const ADMIN_HTML = `<!doctype html>
@@ -247,7 +248,7 @@ ${LOGIN_STYLE}
   <p class="muted">A napló csak metaadatot tartalmaz – levéltörzs, átirat, dokumentumtartalom és token soha nem kerül bele.</p>
 </section>
 
-<footer class="muted" style="margin-top:1.5rem">By Botha Levente @alphavet 2026</footer>
+<footer class="muted" style="margin-top:1.5rem">Fejlesztő: ${DEVELOPER} · @alphavet 2026</footer>
 
 <script>
 let TOOLS = [];
