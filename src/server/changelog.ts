@@ -30,6 +30,17 @@ export function buildInfo(): { version: string; commit: string; date: string } {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-10",
+    commit: "114218b",
+    title: "Fájlszerver az AI-ból",
+    items: [
+      "Új: a belső fájlszerver (\\\\nfs …) elérhető az AI-nak, ugyanazon a WebDAV-on, amit a ProjectFlow használ: mappák böngészése, keresés fájlnévre, fájlok olvasása (PDF, Word, Excel szövegként).",
+      "Írás megerősítéssel: új fájl feltöltése, felülírás csak akkor, ha közben más nem módosította, új mappa. Törlés, áthelyezés, átnevezés nincs.",
+      "A kezdőoldalon a saját Windows-belépésedet kell egyszer összekötni: mindenki csak azt látja és írja, amihez a fájlszerveren joga van. A jelszót titkosítva tároljuk, az AI nem látja.",
+      "A gateway fejlesztőjeként Botha Levente szerepel a csatolt MCP-adatokban és az oldalak láblécében.",
+    ],
+  },
+  {
     date: "2026-12-07",
     commit: "c526339",
     title: "Megújult bejelentkező oldal",
