@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AppConfig } from "./config.js";
 import { TOOLSET_SCHEMA, migrateToolsetList } from "./toolsetMigration.js";
+import { parseWebdavMap } from "./fileserver/paths.js";
 
 /**
  * Admin-editable settings persisted to data/settings.json.
@@ -37,6 +38,11 @@ export interface MutableSettings {
   sqlUser?: string;
   sqlPassword?: string;
   sqlEncrypt?: boolean;
+  /** Optional internal file server (IIS WebDAV): same line formats as ProjectFlow's settings. */
+  fileServerWebdavMap?: string;
+  fileServerDriveMap?: string;
+  /** PEM of the internal CA that signed the WebDAV certificate (e.g. Alpha-Vet-CA2). */
+  fileServerCaPem?: string;
   /** Toolset naming version of the stored lists (see toolsetMigration.ts). */
   toolsetSchema?: number;
 }
@@ -123,6 +129,11 @@ export class SettingsStore {
         password: s.sqlPassword ?? base.sql.password,
         encrypt: s.sqlEncrypt ?? base.sql.encrypt,
       },
+      fileServer: {
+        webdavMap: s.fileServerWebdavMap ?? base.fileServer.webdavMap,
+        driveMap: s.fileServerDriveMap ?? base.fileServer.driveMap,
+        caPem: s.fileServerCaPem ?? base.fileServer.caPem,
+      },
     };
   }
 }
@@ -144,6 +155,14 @@ export function isEntraConfigured(cfg: AppConfig): boolean {
 /** IMAP is optional: users can link mailboxes only when IMAP_ENCRYPTION_KEY is set (env, never settings.json). */
 export function isImapConfigured(cfg: AppConfig): boolean {
   return cfg.imapEncryptionKey.length >= 16;
+}
+
+/**
+ * Internal file server (WebDAV) is optional: needs at least one WebDAV address and the env-only
+ * encryption key (the users' domain passwords are stored encrypted, like IMAP passwords).
+ */
+export function isFileServerConfigured(cfg: AppConfig): boolean {
+  return parseWebdavMap(cfg.fileServer.webdavMap).size > 0 && cfg.imapEncryptionKey.length >= 16;
 }
 
 /** Salesforce is optional: the toolset only exists when a Connected App is configured. */

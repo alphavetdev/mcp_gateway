@@ -29,6 +29,7 @@ export const ADMIN_HTML = `<!doctype html>
   legend { font-weight: 600; padding-inline: .3rem; }
   label.f { display: block; margin-bottom: .6rem; font-size: .85rem; }
   label.f input[type=text], label.f input[type=password], label.f input[type=number] { display: block; width: 100%; max-width: 480px; padding: .4rem .5rem; margin-top: .15rem; box-sizing: border-box; }
+  label.f textarea { display: block; width: 100%; max-width: 640px; padding: .4rem .5rem; margin-top: .15rem; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
   .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .25rem .8rem; font-size: .85rem; }
   button.primary { padding: .5rem 1.2rem; cursor: pointer; font-weight: 600; }
   button.sec { padding: .4rem .9rem; cursor: pointer; }
@@ -217,6 +218,21 @@ ${LOGIN_STYLE}
     <div class="pill" id="s-sqlState">–</div>
     <div style="margin-top:.6rem"><button class="sec" onclick="testSql()">SQL kapcsolat tesztelése</button> <span id="s-sqlmsg" class="msg"></span></div>
   </fieldset>
+  <fieldset>
+    <legend>Fájlszerver — WebDAV, a felhasználó saját tartományi belépésével (opcionális)</legend>
+    <p class="muted" style="margin-top:0">Ugyanaz a WebDAV-elérés, amit a ProjectFlow használ (Beállítások → Dokumentumok és fájlszerver): a sorok onnan bemásolhatók.
+    Ha kitöltöd, megjelenik a <code>fileserver</code> (olvasás) és a <code>fileserver-write</code> (feltöltés, mappa létrehozása, megerősítéssel) toolset.
+    Minden felhasználó a portálon köti össze a <b>saját</b> Windows-belépését (titkosítva tárolva, az <code>IMAP_ENCRYPTION_KEY</code> kulccsal), így a fájlszerver NTFS-jogai személyenként érvényesülnek.
+    Az IIS-en HTTPS és Basic Authentication kell; a gatewaynek el kell érnie a fájlszervert (belső háló).</p>
+    <label class="f">WebDAV-címek (soronként: <code>szerver = https://…</code> vagy <code>\\\\szerver\\megosztás = https://…</code>)
+      <textarea id="s-fsWebdav" rows="3" placeholder="nfs = https://nfsdav.alpha-vet.local"></textarea></label>
+    <label class="f">Meghajtóbetűk (opcionális, soronként: <code>P: = \\\\szerver\\megosztás</code>)
+      <textarea id="s-fsDrives" rows="3" placeholder="P: = \\\\nfs\\Iktatás"></textarea></label>
+    <label class="f">Belső CA-tanúsítvány (PEM), ha a WebDAV tanúsítványát belső CA írta alá (pl. Alpha-Vet-CA2)
+      <textarea id="s-fsCa" rows="4" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
+    <div class="pill" id="s-fsState">–</div>
+    <div style="margin-top:.6rem"><button class="sec" onclick="testFileServer()">Kapcsolat ellenőrzése</button> <span id="s-fsmsg" class="msg"></span></div>
+  </fieldset>
   <button class="primary" onclick="saveSettings()">Mentés</button>
   <button class="sec" onclick="testConnection()">Entra kapcsolat tesztelése</button>
   <span id="s-msg" class="msg"></span>
@@ -389,7 +405,8 @@ function renderUsers(){
     '<tr><td>'+esc(u.name||'–')+'</td><td>'+esc(u.upn||u.oid)+'</td><td>'+esc(fmt(u.firstSeenAt))+'</td><td>'+esc(fmt(u.lastSeenAt))+'</td><td>'+esc(u.mcpRequests||0)+'</td>'+
     '<td>'+accessSummary(u)+'<br><button class="sec" data-oid="'+esc(u.oid)+'" onclick="editAccess(this.dataset.oid)">Szerkesztés</button></td>'+
     '<td>'+(u.salesforce ? '<span class="ok">✓</span> '+esc(u.salesforce.username||u.salesforce.userId)+'<br><span class="muted">'+esc(u.salesforce.instanceUrl)+' · '+esc(fmt(u.salesforce.connectedAt))+'</span><br><button class="sec" onclick="disconnectSf(\\''+u.oid+'\\')">Kapcsolat bontása</button>' : '<span class="muted">nincs</span>')+
-      (u.imapAccounts && u.imapAccounts.length ? '<br><b>IMAP:</b> '+u.imapAccounts.map(a => esc(a.username)+' <span class="muted">('+esc(a.host)+')</span>').join(', ')+'<br><button class="sec" data-oid="'+esc(u.oid)+'" onclick="removeImap(this.dataset.oid)">IMAP-fiókok eltávolítása</button>' : '')+'</td>'+
+      (u.imapAccounts && u.imapAccounts.length ? '<br><b>IMAP:</b> '+u.imapAccounts.map(a => esc(a.username)+' <span class="muted">('+esc(a.host)+')</span>').join(', ')+'<br><button class="sec" data-oid="'+esc(u.oid)+'" onclick="removeImap(this.dataset.oid)">IMAP-fiókok eltávolítása</button>' : '')+
+      (u.fileServerLogin ? '<br><b>Fájlszerver:</b> '+esc(u.fileServerLogin.username)+(u.fileServerLogin.invalidSince ? ' <span class="muted">(elutasítva)</span>' : '')+'<br><button class="sec" data-oid="'+esc(u.oid)+'" onclick="removeFileServer(this.dataset.oid)">Fájlszerver-belépés törlése</button>' : '')+'</td>'+
     '<td>'+(u.isAdmin ? '<span class="badge w">ADMIN</span><br><span class="muted">'+esc(u.adminGrantedBy||'')+'</span><br><button class="sec" onclick="setAdmin(\\''+u.oid+'\\',false)">Admin jog elvétele</button>' : '<button class="sec" onclick="setAdmin(\\''+u.oid+'\\',true)">Adminná tesz</button>')+'</td></tr>').join('');
   document.getElementById('u-count').textContent = rows.length + ' / ' + USERS.length + ' felhasználó';
 }
@@ -403,6 +420,19 @@ async function disconnectSf(oid){
 }
 async function removeImap(oid){
   try { await api('/admin/api/users/' + encodeURIComponent(oid) + '/imap', { method: 'DELETE' }); await loadUsers(); }
+  catch(e){ alert('Hiba: ' + e.message); }
+}
+async function testFileServer(){
+  const m = document.getElementById('s-fsmsg');
+  m.textContent = 'Ellenőrzés…'; m.className = 'msg muted';
+  try { const r = await api('/admin/api/test-fileserver', { method: 'POST', body: JSON.stringify({
+      fileServerWebdavMap: document.getElementById('s-fsWebdav').value,
+      fileServerCaPem: document.getElementById('s-fsCa').value }) });
+    m.textContent = r.message; m.className = 'msg ' + (r.ok ? 'ok' : 'fail');
+  } catch(e){ m.textContent = 'Hiba: ' + e.message; m.className = 'msg fail'; }
+}
+async function removeFileServer(oid){
+  try { await api('/admin/api/users/' + encodeURIComponent(oid) + '/fileserver', { method: 'DELETE' }); await loadUsers(); }
   catch(e){ alert('Hiba: ' + e.message); }
 }
 async function testSql(){
@@ -476,6 +506,11 @@ async function loadSettings(){
   document.getElementById('s-sqlPassword').placeholder = sq.passwordSet ? '******** (változatlan, ha üresen hagyod)' : 'jelszó';
   document.getElementById('s-sqlEncrypt').checked = !!sq.encrypt;
   document.getElementById('s-sqlState').textContent = sq.configured ? 'vectory toolset aktív ✓' : 'Vectory ERP (SQL) integráció kikapcsolva';
+  const fsx = s.fileServer || {};
+  document.getElementById('s-fsWebdav').value = fsx.webdavMap || '';
+  document.getElementById('s-fsDrives').value = fsx.driveMap || '';
+  document.getElementById('s-fsCa').value = fsx.caPem || '';
+  document.getElementById('s-fsState').textContent = fsx.configured ? 'fileserver toolset aktív ✓ (' + (fsx.linkedUsers||0) + ' összekötött felhasználó)' : (fsx.encryptionKeySet ? 'Fájlszerver kikapcsolva (nincs WebDAV-cím)' : 'Fájlszerver kikapcsolva: az IMAP_ENCRYPTION_KEY env hiányzik');
   TOOLSETS_AVAILABLE = s.toolsetsAvailable || [];
   if (s.grantToolsets) GRANT_TOOLSETS = s.grantToolsets;
   renderToolsetChecks(document.getElementById('s-toolsets'), 'ts', s.enabledToolsets || []);
@@ -512,6 +547,9 @@ async function saveSettings(){
     sqlUser: document.getElementById('s-sqlUser').value,
     sqlPassword: document.getElementById('s-sqlPassword').value,
     sqlEncrypt: document.getElementById('s-sqlEncrypt').checked,
+    fileServerWebdavMap: document.getElementById('s-fsWebdav').value,
+    fileServerDriveMap: document.getElementById('s-fsDrives').value,
+    fileServerCaPem: document.getElementById('s-fsCa').value,
   };
   const m = document.getElementById('s-msg');
   try { await api('/admin/api/settings', { method: 'PUT', body: JSON.stringify(body) });

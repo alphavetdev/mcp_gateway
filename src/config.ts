@@ -68,6 +68,8 @@ export interface AppConfig {
   adminKey: string;
   /** IMAP_ENCRYPTION_KEY: encrypts the users' stored IMAP passwords (AES-256-GCM). Empty = IMAP provider off. Env only, never in settings.json. */
   imapEncryptionKey: string;
+  /** Optional internal file server (IIS WebDAV); admin settings override these env values. */
+  fileServer: { webdavMap: string; driveMap: string; caPem: string };
 }
 
 export function loadConfig(argv: string[] = process.argv.slice(2)): AppConfig {
@@ -93,6 +95,11 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): AppConfig {
     auditDir: path.resolve(process.env.AUDIT_DIR ?? "./logs"),
     adminKey: process.env.ADMIN_KEY ?? "",
     imapEncryptionKey: process.env.IMAP_ENCRYPTION_KEY ?? "",
+    fileServer: {
+      webdavMap: (process.env.FILESERVER_WEBDAV_MAP ?? "").replace(/;/g, "\n"),
+      driveMap: (process.env.FILESERVER_DRIVE_MAP ?? "").replace(/;/g, "\n"),
+      caPem: process.env.FILESERVER_CA_PEM ?? "",
+    },
     sql: {
       server: process.env.VECTORY_SQL_SERVER || SQL_DEFAULTS.server,
       port: num(process.env.VECTORY_SQL_PORT, SQL_DEFAULTS.port),

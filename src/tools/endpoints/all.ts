@@ -2,6 +2,7 @@ import type { EndpointDef } from "../types.js";
 import { mailEndpoints } from "./mail.js";
 import { mailWriteEndpoints } from "./mailWrite.js";
 import { imapEndpoints, imapWriteEndpoints } from "./imap.js";
+import { fileserverEndpoints, fileserverWriteEndpoints } from "./fileserver.js";
 import { calendarEndpoints } from "./calendar.js";
 import { calendarWriteEndpoints, calendarDeleteEndpoints } from "./calendarWrite.js";
 import { availabilityEndpoints } from "./availability.js";
@@ -29,6 +30,8 @@ export const allEndpoints: EndpointDef[] = [
   ...mailWriteEndpoints,
   ...imapEndpoints,
   ...imapWriteEndpoints,
+  ...fileserverEndpoints,
+  ...fileserverWriteEndpoints,
   ...calendarEndpoints,
   ...availabilityEndpoints,
   ...calendarWriteEndpoints,

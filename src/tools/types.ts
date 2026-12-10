@@ -7,6 +7,8 @@ import type { SfConnectionInfo } from "../salesforce/auth.js";
 import type { UserAccess } from "../users.js";
 import type { SqlClient } from "../sql/client.js";
 import type { ImapAccountInfo, ImapCredentials } from "../imap/store.js";
+import type { FileServerLoginInfo } from "../fileserver/store.js";
+import type { DriveMap, WebdavMap } from "../fileserver/paths.js";
 
 /** Logical toolsets of the Reporting profile (spec section 24). */
 export type Toolset =
@@ -20,6 +22,8 @@ export type Toolset =
   | "mail-write"
   | "imap"
   | "imap-write"
+  | "fileserver"
+  | "fileserver-write"
   | "shared-mail"
   | "shared-mail-write"
   | "calendar"
@@ -36,7 +40,7 @@ export type Toolset =
   | "search"
   | "users";
 
-export const WRITE_TOOLSETS: Toolset[] = ["mail-write", "shared-mail-write", "imap-write", "calendar-write", "calendar-delete", "teams-write", "salesforce-write", "salesforce-delete"];
+export const WRITE_TOOLSETS: Toolset[] = ["mail-write", "shared-mail-write", "imap-write", "fileserver-write", "calendar-write", "calendar-delete", "teams-write", "salesforce-write", "salesforce-delete"];
 
 /** Destructive toolsets: active only when listed explicitly in ENABLED_TOOLSETS / the admin toolset list. */
 export const OPT_IN_TOOLSETS: Toolset[] = ["salesforce-delete", "calendar-delete"];
@@ -66,7 +70,7 @@ export interface EndpointDef {
   toolset: Toolset;
   write?: boolean;
   /** Data source. Default "graph" (Microsoft Graph, delegated); "graph-app" = Graph with the gateway's APPLICATION permissions (org-wide, admin-granted toolsets only); "salesforce" tools run through the caller's own Salesforce connection. */
-  provider?: "graph" | "graph-app" | "salesforce" | "gateway" | "tt" | "sql" | "imap";
+  provider?: "graph" | "graph-app" | "salesforce" | "gateway" | "tt" | "sql" | "imap" | "fileserver";
   /** Custom implementation (non-Graph providers). Receives validated inputs and the tool context. */
   handler?: (args: Record<string, any>, ctx: ToolContext) => Promise<unknown>;
   /** Delegated Graph scopes used by this tool (documentation + matrix). */
@@ -138,6 +142,20 @@ export interface ImapAccess {
   credentials(accountId: string): ImapCredentials;
 }
 
+/** Per-request access to the internal file server (WebDAV) with the caller's own linked domain login. */
+export interface FileServerAccess {
+  /** Portal URL where the user links their domain login. */
+  connectUrl: string;
+  map: WebdavMap;
+  drives: DriveMap;
+  caPem?: string;
+  info(): FileServerLoginInfo | null;
+  /** Decrypted login; throws when not linked or invalidated. */
+  credentials(): { username: string; password: string };
+  /** The file server answered 401: stop using the stored login (AD lockout protection). */
+  markInvalid(): void;
+}
+
 export interface ToolContext {
   graph: GraphClient;
   /** App-only (client-credentials) Graph client - ONLY for provider "graph-app" tools (toolset meetings-org). */
@@ -150,6 +168,8 @@ export interface ToolContext {
   salesforce?: SalesforceAccess;
   /** Present only in HTTP mode with IMAP_ENCRYPTION_KEY set. */
   imap?: ImapAccess;
+  /** Present only in HTTP mode with a configured WebDAV map and IMAP_ENCRYPTION_KEY. */
+  fileserver?: FileServerAccess;
   /** Present only in HTTP mode with the Vectory SQL replica configured (read-only). */
   sql?: SqlClient;
   /** The tool profile actually registered for this server instance (set by buildMcpServer). */

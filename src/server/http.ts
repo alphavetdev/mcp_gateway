@@ -20,9 +20,12 @@ import { isToolEnabled } from "../tools/registry.js";
 import type { Toolset, ToolContext } from "../tools/types.js";
 import { GRANT_TOOLSETS } from "../tools/types.js";
 import { AppTokenProvider } from "../auth/appToken.js";
-import { SettingsStore, isEntraConfigured, isSalesforceConfigured, isTtConfigured, isSqlConfigured, isImapConfigured, type MutableSettings } from "../settings.js";
+import { SettingsStore, isEntraConfigured, isSalesforceConfigured, isTtConfigured, isSqlConfigured, isImapConfigured, isFileServerConfigured, type MutableSettings } from "../settings.js";
 import { ImapStore, type ImapSecurity } from "../imap/store.js";
 import { verifyLogin, normalizeHost, IMAP_PORTS } from "../imap/client.js";
+import { FileServerStore } from "../fileserver/store.js";
+import { verifyLogin as verifyFileServerLogin } from "../fileserver/client.js";
+import { parseWebdavMap, parseDriveMap, webdavRoots, webdavMapErrors, driveMapErrors } from "../fileserver/paths.js";
 import { SalesforceAuth } from "../salesforce/auth.js";
 import { UserRegistry } from "../users.js";
 import { TOOLSET_SCHEMA, migrateToolsetList } from "../toolsetMigration.js";
@@ -40,6 +43,8 @@ const ALL_TOOLSETS: Toolset[] = [
   "shared-mail-write",
   "imap",
   "imap-write",
+  "fileserver",
+  "fileserver-write",
   "calendar",
   "calendar-write",
   "calendar-delete",
@@ -163,6 +168,12 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
     isImapConfigured(cfg) &&
     currentEndpoints().some((d) => d.toolset === "imap" && isToolEnabled(d, cfg, effectiveAccess(users.get(oid), cfg.defaultUserAccess)));
 
+  // Optional internal file server (WebDAV): each user links their own domain login, encrypted like IMAP passwords.
+  const fileServerStore = new FileServerStore(() => cfg.imapEncryptionKey, path.resolve("data"));
+  const fileServerUsable = (oid: string) =>
+    isFileServerConfigured(cfg) &&
+    currentEndpoints().some((d) => d.toolset === "fileserver" && isToolEnabled(d, cfg, effectiveAccess(users.get(oid), cfg.defaultUserAccess)));
+
   // ── Web portal sessions (landing-page Microsoft login) ──────────────
   const sessions = new Map<string, WebSession>();
   oauthProxy.webLoginHandler = (tokens, _req, res, next) => {
@@ -263,6 +274,10 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
         loginError: typeof req.query.login_error === "string" ? req.query.login_error : undefined,
         sql: { configured: isSqlConfigured(cfg) },
         imap: sess?.oid && imapUsable(sess.oid) ? { accounts: imapStore.list(sess.oid) } : undefined,
+        fileserver:
+          sess?.oid && fileServerUsable(sess.oid)
+            ? { login: fileServerStore.info(sess.oid), roots: webdavRoots(parseWebdavMap(cfg.fileServer.webdavMap)).map((r) => r.path) }
+            : undefined,
         salesforce: sfConfigured
           ? {
               connected: !!sfInfo,
@@ -370,6 +385,61 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
     res.json({ ok: true, removed: imapStore.remove(sess.oid, String(req.params.id)) });
   });
 
+  // ── Optional file server: the signed-in user links their own domain login (tested before storing) ──
+  app.post("/api/fileserver-login", async (req: Request, res: Response) => {
+    const { sess } = getSession(req);
+    if (!sess?.oid) {
+      res.status(401).json({ error: "Előbb jelentkezz be a Microsoft-fiókoddal." });
+      return;
+    }
+    if (!fileServerUsable(sess.oid)) {
+      res.status(400).json({ error: "A fájlszerver nincs engedélyezve számodra ezen a gatewayen." });
+      return;
+    }
+    if (!req.is("application/json")) {
+      res.status(415).json({ error: "JSON body expected." });
+      return;
+    }
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const username = typeof b.username === "string" ? b.username.trim() : "";
+    const password = typeof b.password === "string" ? b.password : "";
+    try {
+      if (!username || !password) throw new Error("A felhasználónév és a jelszó kötelező.");
+      if (username.length > 200 || /[:\r\n]/.test(username)) throw new Error("Érvénytelen felhasználónév (TARTOMÁNY\\felhasználó vagy felhasználó@tartomány).");
+      const root = webdavRoots(parseWebdavMap(cfg.fileServer.webdavMap))[0];
+      await verifyFileServerLogin(root.url, { username, password }, { caPem: cfg.fileServer.caPem || undefined });
+      const info = fileServerStore.set(sess.oid, username, password);
+      audit.log({
+        timestamp: new Date().toISOString(),
+        user: sess.upn ?? sess.oid,
+        session: sess.oid,
+        tool: "portal:link-fileserver-login",
+        operation: "WRITE",
+        resourceType: "fileServerLogin",
+        graphEndpoint: `fileserver:${new URL(root.url).host}`,
+        httpMethod: "POST",
+        success: true,
+        durationMs: 0,
+      });
+      res.json({ ok: true, login: info });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post("/api/fileserver-login/delete", (req: Request, res: Response) => {
+    const { sess } = getSession(req);
+    if (!sess?.oid) {
+      res.status(401).json({ error: "Előbb jelentkezz be a Microsoft-fiókoddal." });
+      return;
+    }
+    if (!req.is("application/json")) {
+      res.status(415).json({ error: "JSON body expected." });
+      return;
+    }
+    res.json({ ok: true, removed: fileServerStore.remove(sess.oid) });
+  });
+
   app.get("/login", (req: Request, res: Response) => {
     if (!isEntraConfigured(cfg)) {
       res.redirect("/?login_error=" + encodeURIComponent("Az Entra ID beállítás még hiányzik (lásd /admin)."));
@@ -402,6 +472,7 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
       tt: isTtConfigured(cfg),
       vectorySql: isSqlConfigured(cfg),
       imap: isImapConfigured(cfg),
+      fileServer: isFileServerConfigured(cfg),
     });
   });
 
@@ -480,6 +551,19 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
               connectUrl: `${cfg.baseUrl}/`,
               accounts: () => imapStore.list(oid),
               credentials: (accountId: string) => imapStore.credentials(oid, accountId),
+            },
+          }
+        : {}),
+      ...(isFileServerConfigured(cfg) && oid
+        ? {
+            fileserver: {
+              connectUrl: `${cfg.baseUrl}/`,
+              map: parseWebdavMap(cfg.fileServer.webdavMap),
+              drives: parseDriveMap(cfg.fileServer.driveMap),
+              caPem: cfg.fileServer.caPem || undefined,
+              info: () => fileServerStore.info(oid),
+              credentials: () => fileServerStore.credentials(oid, `${cfg.baseUrl}/`),
+              markInvalid: () => fileServerStore.markInvalid(oid),
             },
           }
         : {}),
@@ -602,6 +686,7 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
           effectiveToolCount: eff.blocked ? 0 : currentEndpoints().filter((d) => isToolEnabled(d, cfg, eff)).length,
           salesforce: sfAuth.info(u.oid),
           imapAccounts: imapStore.list(u.oid).map(({ id, label, host, username }) => ({ id, label, host, username })),
+          fileServerLogin: fileServerStore.info(u.oid),
         };
       })
     );
@@ -669,6 +754,10 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
   app.delete("/admin/api/users/:oid/salesforce", adminAuth, async (req, res) => {
     await sfAuth.disconnect(String(req.params.oid));
     res.json({ ok: true });
+  });
+
+  app.delete("/admin/api/users/:oid/fileserver", adminAuth, (req, res) => {
+    res.json({ ok: true, removed: fileServerStore.remove(String(req.params.oid)) });
   });
 
   app.delete("/admin/api/users/:oid/imap", adminAuth, (req, res) => {
@@ -756,6 +845,14 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
         passwordSet: !!cfg.sql.password,
         encrypt: cfg.sql.encrypt,
         configured: isSqlConfigured(cfg),
+      },
+      fileServer: {
+        webdavMap: cfg.fileServer.webdavMap,
+        driveMap: cfg.fileServer.driveMap,
+        caPem: cfg.fileServer.caPem,
+        configured: isFileServerConfigured(cfg),
+        encryptionKeySet: isImapConfigured(cfg),
+        linkedUsers: fileServerStore.count(),
       },
       tt: {
         url: cfg.tt.url,
@@ -855,6 +952,30 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
     if (typeof b.sqlUser === "string") patch.sqlUser = b.sqlUser.trim();
     if (typeof b.sqlPassword === "string") patch.sqlPassword = b.sqlPassword;
     if (typeof b.sqlEncrypt === "boolean") patch.sqlEncrypt = b.sqlEncrypt;
+    if (typeof b.fileServerWebdavMap === "string") {
+      const errs = webdavMapErrors(b.fileServerWebdavMap);
+      if (errs.length) {
+        res.status(400).json({ error: "Fájlszerver WebDAV-címek: " + errs.join(" ") });
+        return;
+      }
+      patch.fileServerWebdavMap = b.fileServerWebdavMap.trim();
+    }
+    if (typeof b.fileServerDriveMap === "string") {
+      const errs = driveMapErrors(b.fileServerDriveMap);
+      if (errs.length) {
+        res.status(400).json({ error: "Fájlszerver meghajtóbetűk: " + errs.join(" ") });
+        return;
+      }
+      patch.fileServerDriveMap = b.fileServerDriveMap.trim();
+    }
+    if (typeof b.fileServerCaPem === "string") {
+      const pem = b.fileServerCaPem.trim();
+      if (pem && !/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/.test(pem)) {
+        res.status(400).json({ error: "A CA-tanúsítvány PEM formátumú legyen (-----BEGIN CERTIFICATE----- … -----END CERTIFICATE-----)." });
+        return;
+      }
+      patch.fileServerCaPem = pem;
+    }
     store.save(patch);
     // Names only, never values: lets an admin see when a secret was (re)written, e.g. by browser autofill.
     const secretsWritten = (["clientSecret", "salesforceClientSecret", "ttMcpApiKey", "sqlPassword"] as const).filter((k) => patch[k]);
@@ -876,6 +997,40 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
     refreshSql();
     await refreshTt();
     res.json({ ok: true, configured: isEntraConfigured(cfg), tt: { configured: isTtConfigured(cfg), toolCount: ttEndpoints.length, error: ttError } });
+  });
+
+  // File server reachability from the gateway (DNS, network, TLS with the configured CA): an
+  // unauthenticated PROPFIND must come back 401 from IIS. Uses the form values (not yet saved).
+  app.post("/admin/api/test-fileserver", adminAuth, async (req, res) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const mapRaw = typeof b.fileServerWebdavMap === "string" ? b.fileServerWebdavMap : cfg.fileServer.webdavMap;
+    const caPem = (typeof b.fileServerCaPem === "string" ? b.fileServerCaPem : cfg.fileServer.caPem).trim();
+    const roots = webdavRoots(parseWebdavMap(mapRaw));
+    if (!roots.length) {
+      res.json({ ok: false, message: "Nincs érvényes WebDAV-cím megadva." });
+      return;
+    }
+    const https = await import("node:https");
+    const tls = await import("node:tls");
+    const probe = (url: string) =>
+      new Promise<string>((resolve) => {
+        const r = https.request(url, { method: "PROPFIND", headers: { Depth: "0" }, timeout: 10_000, ...(caPem ? { ca: [...tls.rootCertificates, caPem] } : {}) }, (resp) => {
+          resp.resume();
+          const auth = ([] as string[]).concat(resp.headers["www-authenticate"] ?? []).join(", ");
+          resolve(
+            resp.statusCode === 401
+              ? /basic/i.test(auth)
+                ? `✓ ${url} elérhető, a tanúsítvány rendben, Basic-belépést kér`
+                : `✗ ${url} elérhető, de nem kínál Basic-belépést (${auth || "nincs WWW-Authenticate"}); az IIS-en a Basic Authenticationt be kell kapcsolni`
+              : `? ${url} válasza ${resp.statusCode} (belépés nélkül 401-et várnánk)`
+          );
+        });
+        r.on("timeout", () => r.destroy(new Error("időtúllépés")));
+        r.on("error", (e: NodeJS.ErrnoException) => resolve(`✗ ${url}: ${e.code ?? ""} ${e.message}`.trim()));
+        r.end();
+      });
+    const lines = await Promise.all(roots.map((r) => probe(r.url)));
+    res.json({ ok: lines.every((l) => l.startsWith("✓")), message: lines.join(" | ") });
   });
 
   // Validates tenant/client/secret with a client-credentials token request.
@@ -933,7 +1088,7 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
         toolset: d.toolset,
         write: !!d.write,
         method: d.method,
-        path: d.provider === "salesforce" ? `Salesforce ${d.path}` : d.provider === "tt" ? `TT MCP ${d.path}` : d.provider === "sql" ? `Vectory SQL ${d.path}` : d.provider === "imap" ? `IMAP ${d.path.replace("imap://", "")}` : d.path,
+        path: d.provider === "salesforce" ? `Salesforce ${d.path}` : d.provider === "tt" ? `TT MCP ${d.path}` : d.provider === "sql" ? `Vectory SQL ${d.path}` : d.provider === "imap" ? `IMAP ${d.path.replace("imap://", "")}` : d.provider === "fileserver" ? `WebDAV ${d.path.replace("fileserver://", "")}` : d.path,
         scopes: d.scopes,
         description: d.description,
       }));
@@ -965,6 +1120,7 @@ export async function runHttp(baseCfg: AppConfig): Promise<void> {
       console.log(`  NOTE: Entra ID is NOT configured yet - open ${cfg.baseUrl}/admin to set it up.`);
     }
     console.log(`  IMAP         : ${isImapConfigured(cfg) ? `ON (${imapStore.count()} linked mailbox(es))` : "off (IMAP_ENCRYPTION_KEY not set)"}`);
+    console.log(`  File server  : ${isFileServerConfigured(cfg) ? `ON (${fileServerStore.count()} linked login(s))` : "off (no WebDAV address or IMAP_ENCRYPTION_KEY)"}`);
     console.log(`  Salesforce   : ${isSalesforceConfigured(cfg) ? `optional toolset ON (callback ${sfAuth.callbackUrl()})` : "off (no Connected App configured)"}`);
   });
 }

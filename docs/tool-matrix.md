@@ -7,9 +7,9 @@ Principle: **read broadly, write narrowly** - the WRITE surface is Outlook mail
 Salesforce Connected App is configured - Salesforce activity/record writes. Every
 outbound send and every Salesforce write is gated by `confirm=true`.
 
-Total tools: **154** (27 WRITE, 127 READ)
+Total tools: **161** (29 WRITE, 132 READ)
 
-Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-write (5), imap (5), imap-write (1), calendar (8), calendar-write (3), calendar-delete (1), teams (12), teams-write (3), meetings (7), meetings-org (5), onenote (18), sharepoint (13), onedrive (7), loop (2), search (2), users (12), vectory (12), salesforce (11), salesforce-write (6), salesforce-delete (1)
+Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-write (5), imap (5), imap-write (1), fileserver (5), fileserver-write (2), calendar (8), calendar-write (3), calendar-delete (1), teams (12), teams-write (3), meetings (7), meetings-org (5), onenote (18), sharepoint (13), onedrive (7), loop (2), search (2), users (12), vectory (12), salesforce (11), salesforce-write (6), salesforce-delete (1)
 
 | MCP tool | Toolset | R/W | HTTP | Endpoint (Graph v1.0 / Salesforce REST) | Delegated scopes | State | Capabilities |
 |---|---|---|---|---|---|---|---|
@@ -44,6 +44,13 @@ Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-wr
 | `get-imap-message` | imap | READ | GET | `imap://{accountId}/message` |  | optional (IMAP_ENCRYPTION_KEY set) |  |
 | `get-imap-attachment-content` | imap | READ | GET | `imap://{accountId}/attachment` |  | optional (IMAP_ENCRYPTION_KEY set) | content-download |
 | `mark-imap-mail-read` | imap-write | **WRITE** | PATCH | `imap://{accountId}/message/flags` |  | optional (IMAP_ENCRYPTION_KEY set) |  |
+| `list-fileserver-roots` | fileserver | READ | GET | `fileserver://roots` |  | enabled |  |
+| `list-fileserver-folder` | fileserver | READ | GET | `fileserver://folder` |  | enabled |  |
+| `search-fileserver` | fileserver | READ | GET | `fileserver://search` |  | enabled |  |
+| `get-fileserver-item-info` | fileserver | READ | GET | `fileserver://item` |  | enabled |  |
+| `get-fileserver-file-content` | fileserver | READ | GET | `fileserver://file` |  | enabled | content-download |
+| `upload-fileserver-file` | fileserver-write | **WRITE** | POST | `fileserver://file` |  | enabled | confirm-required |
+| `create-fileserver-folder` | fileserver-write | **WRITE** | POST | `fileserver://folder` |  | enabled | confirm-required |
 | `list-calendars` | calendar | READ | GET | `/me/calendars` | Calendars.Read | enabled | paginated |
 | `get-calendar` | calendar | READ | GET | `/me/calendars/{calendarId}` | Calendars.Read | enabled |  |
 | `get-calendar-view` | calendar | READ | GET | `/me/calendarView` | Calendars.Read | enabled | paginated, time-range |

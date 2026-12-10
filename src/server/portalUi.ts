@@ -2,6 +2,7 @@
 import type { EndpointDef, Toolset } from "../tools/types.js";
 import { CHANGELOG, DEVELOPER, buildInfo } from "./changelog.js";
 import type { ImapAccountInfo } from "../imap/store.js";
+import type { FileServerLoginInfo } from "../fileserver/store.js";
 
 export interface PortalState {
   configured: boolean;
@@ -26,6 +27,8 @@ export interface PortalState {
   sql?: { configured: boolean };
   /** Present when IMAP is enabled on the gateway (IMAP_ENCRYPTION_KEY) and a user is signed in. */
   imap?: { accounts: ImapAccountInfo[] };
+  /** Present when the internal file server (WebDAV) is configured, enabled for the user, and a user is signed in. */
+  fileserver?: { login: FileServerLoginInfo | null; roots: string[] };
   /** Present only when the optional Salesforce Connected App is configured. */
   salesforce?: {
     connected: boolean;
@@ -39,7 +42,7 @@ export interface PortalState {
 
 /** One integrated platform as shown on the landing page. */
 export interface PlatformCapabilities {
-  key: "m365" | "salesforce" | "tt" | "vectory" | "imap";
+  key: "m365" | "salesforce" | "tt" | "vectory" | "imap" | "fileserver";
   name: string;
   /** How the AI gets access on this platform (login model). */
   access: string;
@@ -146,6 +149,20 @@ export function buildCapabilities(enabledDefs: EndpointDef[]): { platforms: Plat
     });
   }
 
+  // --- Fájlszerver: a belső fájlszerver WebDAV-on (mint a ProjectFlow-ban) ------
+  if (on.has("fileserver") || on.has("fileserver-write")) {
+    platforms.push({
+      key: "fileserver",
+      name: "Fájlszerver",
+      access: "Opcionális: a saját tartományi (Windows-) belépésed egyszeri összekötése után (lent). Ugyanaz a WebDAV-elérés, amit a ProjectFlow használ: minden hívás a te fájlszerver-jogaiddal fut, csak azt látod és írod, amihez a fájlszerveren jogod van.",
+      read: on.has("fileserver") ? ["Mappák böngészése, keresés fájl- és mappanévre, fájlok olvasása (PDF, Word, Excel, PowerPoint szövegként)"] : [],
+      write: on.has("fileserver-write")
+        ? ["Új fájl feltöltése, meglévő fájl felülírása csak akkor, ha közben más nem módosította, új mappa létrehozása — mindig megerősítéssel; törlés, áthelyezés, átnevezés nincs"]
+        : [],
+      readOnlyNote: "A fájlszerver-elérés jelenleg csak olvasás.",
+    });
+  }
+
   // --- TT: termék­támogatási rendszer (adatai részben a Vectoryból) ----------
   if (on.has("tt")) {
     platforms.push({
@@ -177,7 +194,7 @@ export function buildCapabilities(enabledDefs: EndpointDef[]): { platforms: Plat
     });
   }
   // Future-proofing: any toolset without a curated line above still shows up.
-  const covered: Toolset[] = ["gateway", "mail", "shared-mail", "mail-write", "shared-mail-write", "calendar", "calendar-write", "calendar-delete", "imap", "imap-write", "teams", "teams-write", "meetings", "meetings-org", "onedrive", "sharepoint", "onenote", "loop", "users", "search", "salesforce", "salesforce-write", "salesforce-delete", "tt", "vectory"];
+  const covered: Toolset[] = ["gateway", "mail", "shared-mail", "mail-write", "shared-mail-write", "calendar", "calendar-write", "calendar-delete", "imap", "imap-write", "teams", "teams-write", "meetings", "meetings-org", "onedrive", "sharepoint", "onenote", "loop", "users", "search", "salesforce", "salesforce-write", "salesforce-delete", "tt", "vectory", "fileserver", "fileserver-write"];
   for (const t of on) {
     if (covered.includes(t)) continue;
     const reads = enabledDefs.filter((d) => d.toolset === t && !d.write).length;
@@ -340,6 +357,7 @@ function renderSignedIn(s: PortalState): string {
   </div>
   ${renderSalesforceTile(s)}
   ${renderImapTile(s)}
+  ${renderFileServerTile(s)}
   ${renderTtTile(s)}
 </section>`;
 
@@ -455,6 +473,49 @@ function renderImapTile(s: PortalState): string {
   </div>`;
 }
 
+function renderFileServerTile(s: PortalState): string {
+  const fsx = s.fileserver;
+  if (!fsx) return "";
+  const l = fsx.login;
+  const pill = !l ? `<span class="pill">nincs összekötve</span>` : l.invalidSince ? `<span class="pill fail">újra kell kötni</span>` : `<span class="pill ok">összekötve</span>`;
+  const status = !l
+    ? `<p class="muted">Még nincs összekötve.</p>`
+    : `<p>${esc(l.username)}${l.invalidSince ? ` — <b>a fájlszerver elutasította</b> (jelszócsere?), ezért a gateway nem használja tovább. Add meg újra a jelszót.` : ""}
+       <button class="btn sec small" onclick="fsRemove(this)">Leválasztás</button></p>`;
+  return `
+  <div class="tile">
+    <div class="tile-head"><span class="ico fs">F</span><b>Fájlszerver</b>${pill}</div>
+    <p class="muted">A belső fájlszerver (${fsx.roots.map((r) => `<code>${esc(r)}</code>`).join(", ")}) az AI számára, ugyanúgy, mint a ProjectFlow fájlszerver-böngészője. Csak belső hálózaton lévő gatewayről működik; a jogosultságot a fájlszerver dönti el a te fiókoddal.</p>
+    ${status}
+    <details${!l || l.invalidSince ? " open" : ""}>
+      <summary>${l ? "Jelszó frissítése" : "Belépés összekötése"}</summary>
+      <form class="imap-form" onsubmit="return fsLink(this)">
+        <label>Tartományi felhasználónév <span class="muted">(ahogy a Windowsba belépsz: TARTOMÁNY\\felhasználó vagy felhasználó@tartomány)</span><input name="username" required autocomplete="off" value="${l ? esc(l.username) : ""}"></label>
+        <label>Windows-jelszó <input name="password" type="password" required autocomplete="new-password"></label>
+        <p class="muted" style="margin:0">Mentés előtt a gateway kipróbálja a belépést a fájlszerveren; a jelszót titkosítva tárolja, senkinek nem mutatja meg, és az AI sem látja. Ha a jelszavad megváltozik, itt kell frissíteni (a gateway hibás jelszóval nem próbálkozik újra, hogy ne zárolja a fiókodat).</p>
+        <p class="cta"><button class="btn" type="submit">Kipróbálás és mentés</button> <span class="fs-msg muted"></span></p>
+      </form>
+    </details>
+    <script>
+    function fsLink(f) {
+      var msg = f.querySelector(".fs-msg"), btn = f.querySelector("button[type=submit]");
+      msg.className = "fs-msg muted"; msg.textContent = "Belépés kipróbálása…"; btn.disabled = true;
+      fetch("/api/fileserver-login", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ username: f.username.value, password: f.password.value }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; }); })
+        .then(function () { location.reload(); })
+        .catch(function (e) { msg.className = "fs-msg fail"; msg.textContent = e.message; btn.disabled = false; });
+      return false;
+    }
+    function fsRemove(b) {
+      b.disabled = true;
+      fetch("/api/fileserver-login/delete", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: "{}" })
+        .then(function () { location.reload(); });
+    }
+    </script>
+  </div>`;
+}
+
 function renderSalesforceTile(s: PortalState): string {
   const sf = s.salesforce;
   if (!sf) return "";
@@ -500,7 +561,7 @@ function renderAccessCard(s: PortalState): string {
 
 /** One platform block inside the access card. */
 function renderPlatformCapabilities(p: PlatformCapabilities): string {
-  const ico = p.key === "salesforce" ? `<span class="ico sf">S</span>` : p.key === "tt" ? `<span class="ico tt">T</span>` : p.key === "vectory" ? `<span class="ico tt">V</span>` : p.key === "imap" ? `<span class="ico imap">@</span>` : `<span class="ico m365">M</span>`;
+  const ico = p.key === "salesforce" ? `<span class="ico sf">S</span>` : p.key === "tt" ? `<span class="ico tt">T</span>` : p.key === "vectory" ? `<span class="ico tt">V</span>` : p.key === "imap" ? `<span class="ico imap">@</span>` : p.key === "fileserver" ? `<span class="ico fs">F</span>` : `<span class="ico m365">M</span>`;
   return `
   <div class="platform">
     <h3>${ico}${esc(p.name)}</h3>
@@ -679,7 +740,7 @@ export const PORTAL_STYLE = `<style>
   .tile-head b { font-family: "Archivo", sans-serif; font-size: 1rem; }
   .tile-head .pill { margin-left: auto; }
   .ico { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; color: #fff; font-family: "Archivo", sans-serif; font-weight: 700; font-size: .75rem; flex: none; }
-  .ico.m365 { background: var(--m365); } .ico.sf { background: var(--sf); } .ico.tt { background: #5b3fa0; } .ico.imap { background: #2f6f5e; }
+  .ico.m365 { background: var(--m365); } .ico.sf { background: var(--sf); } .ico.tt { background: #5b3fa0; } .ico.imap { background: #2f6f5e; } .ico.fs { background: #8a5a14; }
   .imap-list { list-style: none; padding: 0; margin: .4rem 0; }
   .imap-list li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
   .imap-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -691,6 +752,7 @@ export const PORTAL_STYLE = `<style>
   .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
   .pill { display: inline-block; font-family: "Archivo", sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .04em; padding: .1rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
   .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.fail { background: #fde8e8; color: #b42318; }
   .pill.gate { background: var(--gate-soft); color: var(--gate); text-transform: none; letter-spacing: 0; }
 
   .platform { border-top: 1px solid var(--line); padding-top: .9rem; margin-top: .9rem; }

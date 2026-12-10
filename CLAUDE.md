@@ -41,6 +41,15 @@
   (`src/imap/store.ts`). Never add a tool that accepts or returns IMAP credentials. `src/imap/client.ts`: SSRF guard
   (resolve + block private ranges, ports 993/143 only), read tools open folders readOnly (EXAMINE, never set \Seen),
   message ids = folder + UIDVALIDITY + UID.
+- Internal file server (ProjectFlow's WebDAV, IIS at e.g. https://nfsdav.alpha-vet.local): toolsets `fileserver` (read) +
+  `fileserver-write` (upload create-only or ETag `ifMatch` overwrite, MKCOL; `confirmRequired`; never delete/move/rename),
+  provider `fileserver`, on only with an admin WebDAV map AND env `IMAP_ENCRYPTION_KEY` (`isFileServerConfigured`).
+  Each user links their OWN domain login on the portal (`POST /api/fileserver-login`, tested before storing, AES-GCM in
+  `data/fileserver-logins.json`, `src/fileserver/store.ts`) so NTFS rights apply per user; never a shared service account,
+  never a tool that accepts or returns credentials. Basic auth over HTTPS only (`src/fileserver/client.ts`); a 401 marks the
+  login invalid and it is not used again until re-linked (AD lockout protection - never add retries). URLs are built ONLY
+  from the admin map (`src/fileserver/paths.ts`, ported from feladatkezelo `src/lib/file-links/unc.ts`, same line format);
+  redirects are not followed; the internal CA PEM (Alpha-Vet-CA2) comes from admin settings.
 - Org-wide Teams transcripts: toolset `meetings-org`, provider `graph-app` (`src/tools/endpoints/meetingsOrg.ts`), also in
   `GRANT_TOOLSETS` (admin grants it per user). The ONLY tools that use APPLICATION permissions (client credentials,
   `src/auth/appToken.ts`, `ctx.appGraph` is created only for granted users); never route other tools through `appGraph`.

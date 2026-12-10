@@ -18,6 +18,8 @@ const TOOLSET_LABELS: Record<Toolset, string> = {
   "shared-mail-write": "shared mailboxes - draft/send/reply/forward (WRITE)",
   imap: "external IMAP mailboxes the user linked on the portal (hosting provider, Gmail, ...) - folders, messages, attachments - read",
   "imap-write": "external IMAP mailboxes - mark read/unread (WRITE)",
+  fileserver: "internal file server (\\\\nfs ..., the same WebDAV access ProjectFlow uses) with the user's OWN linked domain login and NTFS rights: roots, list folder, search names, item info, read file content (PDF/Word/Excel as text) - read",
+  "fileserver-write": "internal file server - upload a new file, overwrite a file only with its current etag (ifMatch), create folder (WRITE, confirm=true, never deletes/moves)",
   calendar: "calendar, colleagues' free/busy, meeting-time suggestions - read",
   "calendar-write": "calendar events - create/update/respond (WRITE)",
   "calendar-delete": "calendar events - delete ONE event, or cancel it with a notice to attendees when the user is the organizer (WRITE, opt-in toolset, confirm=true per event, name the event to the user first)",
