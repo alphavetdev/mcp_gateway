@@ -81,6 +81,7 @@ export function buildCapabilities(enabledDefs: EndpointDef[]): { platforms: Plat
   const notes = [on.has("onenote") ? "OneNote" : null, on.has("loop") ? "Loop" : null].filter(Boolean);
   if (notes.length) m365Read.push(`${notes.join(" és ")}: jegyzetfüzetek, szakaszok, oldalak és komponensek`);
   if (on.has("users")) m365Read.push("Címtár: Microsoft 365 felhasználók, személyek, szervezeti adatok, valamint felhasználói hozzáférési (kilépési) riport: csoport- és Teams-tagságok, SharePoint-oldalak, megosztott mappák/fájlok és megosztási linkek egy felhasználóhoz");
+  if (on.has("contacts")) m365Read.push("Névjegyek: a saját, Outlookban mentett névjegyeid (ami a telefonodra is szinkronizálódik) — keresés névre, e-mailre, telefonszámra; ez nem a céges címtár");
   if (on.has("search")) m365Read.push("Több forrást átfogó Microsoft 365-keresés (levél, fájl, esemény, chat egy lekérdezéssel)");
 
   const m365Write: string[] = [];
@@ -194,7 +195,7 @@ export function buildCapabilities(enabledDefs: EndpointDef[]): { platforms: Plat
     });
   }
   // Future-proofing: any toolset without a curated line above still shows up.
-  const covered: Toolset[] = ["gateway", "mail", "shared-mail", "mail-write", "shared-mail-write", "calendar", "calendar-write", "calendar-delete", "imap", "imap-write", "teams", "teams-write", "meetings", "meetings-org", "onedrive", "sharepoint", "onenote", "loop", "users", "search", "salesforce", "salesforce-write", "salesforce-delete", "tt", "vectory", "fileserver", "fileserver-write"];
+  const covered: Toolset[] = ["gateway", "mail", "shared-mail", "mail-write", "shared-mail-write", "calendar", "calendar-write", "calendar-delete", "imap", "imap-write", "teams", "teams-write", "meetings", "meetings-org", "onedrive", "sharepoint", "onenote", "loop", "users", "search", "contacts", "salesforce", "salesforce-write", "salesforce-delete", "tt", "vectory", "fileserver", "fileserver-write"];
   for (const t of on) {
     if (covered.includes(t)) continue;
     const reads = enabledDefs.filter((d) => d.toolset === t && !d.write).length;

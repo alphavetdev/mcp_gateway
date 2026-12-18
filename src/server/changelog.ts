@@ -30,6 +30,17 @@ export function buildInfo(): { version: string; commit: string; date: string } {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-18",
+    commit: "d46ba19",
+    title: "Saját Outlook-névjegyek az AI-ból",
+    items: [
+      "Új: az AI látja a saját, Outlookban mentett névjegyeidet (azt a névjegyzéket, ami a telefonodra is szinkronizálódik) — eddig csak a céges címtárban tudott keresni.",
+      "Keresés névre, becenévre, cégre, e-mail-címre vagy telefonszámra, ékezet nélkül is („kovacs evelin” megtalálja Kovács Evelint).",
+      "Így eldönthető, hogy valaki tényleg el van-e mentve nálad névjegyként, vagy csak kollégaként szerepel a címtárban.",
+      "Csak olvasás: névjegyet létrehozni, módosítani vagy törölni az AI nem tud.",
+    ],
+  },
+  {
     date: "2026-12-10",
     commit: "114218b",
     title: "Fájlszerver az AI-ból",

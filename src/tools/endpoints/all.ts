@@ -15,6 +15,7 @@ import { sharepointEndpoints } from "./sharepoint.js";
 import { onedriveEndpoints } from "./onedrive.js";
 import { loopEndpoints } from "./loop.js";
 import { searchEndpoints } from "./search.js";
+import { contactsEndpoints } from "./contacts.js";
 import { usersEndpoints } from "./users.js";
 import { groupsEndpoints } from "./groups.js";
 import { accessReportEndpoints } from "./accessReport.js";
@@ -45,6 +46,7 @@ export const allEndpoints: EndpointDef[] = [
   ...onedriveEndpoints,
   ...loopEndpoints,
   ...searchEndpoints,
+  ...contactsEndpoints,
   ...usersEndpoints,
   ...groupsEndpoints,
   ...accessReportEndpoints,
