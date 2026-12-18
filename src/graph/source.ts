@@ -152,6 +152,18 @@ function directoryAuditSource(a: AnyObj): SourceInfo {
   };
 }
 
+function contactSource(c: AnyObj): SourceInfo {
+  return {
+    sourceType: "contact",
+    sourceId: c.id,
+    title: c.displayName,
+    mail: Array.isArray(c.emailAddresses) ? c.emailAddresses[0]?.address : undefined,
+    folderId: c.parentFolderId,
+    createdDateTime: c.createdDateTime,
+    lastModifiedDateTime: c.lastModifiedDateTime,
+  };
+}
+
 const MAPPERS: Record<string, (o: AnyObj) => SourceInfo> = {
   directoryAudit: directoryAuditSource,
   mailMessage: mailSource,
@@ -162,6 +174,7 @@ const MAPPERS: Record<string, (o: AnyObj) => SourceInfo> = {
   onlineMeeting: meetingSource,
   site: siteSource,
   user: userSource,
+  contact: contactSource,
   group: groupSource,
 };
 

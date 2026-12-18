@@ -46,7 +46,7 @@ hozzáférési szabályokat.
      `TeamMember.Read.All`, `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All`,
      `OnlineMeetingRecording.Read.All`, `OnlineMeetingArtifact.Read.All`,
      `Notes.Read`, `Notes.Read.All`, `Sites.Read.All`, `Files.Read`, `Files.Read.All`,
-     `People.Read`, `User.Read`, `User.ReadBasic.All`, `User.Read.All`
+     `People.Read`, `Contacts.Read`, `User.Read`, `User.ReadBasic.All`, `User.Read.All`
    - WRITE (mail + naptár + Teams-üzenet): `Mail.ReadWrite`, `Mail.Send`, `Mail.ReadWrite.Shared`,
      `Mail.Send.Shared`, `Calendars.ReadWrite`, `ChatMessage.Send`, `ChannelMessage.Send`
    - AUDIT (csak olvasás, Entra directory audit napló — `get-user-account-status-history`,

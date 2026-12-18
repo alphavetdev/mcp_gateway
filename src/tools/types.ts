@@ -38,6 +38,7 @@ export type Toolset =
   | "onedrive"
   | "loop"
   | "search"
+  | "contacts"
   | "users";
 
 export const WRITE_TOOLSETS: Toolset[] = ["mail-write", "shared-mail-write", "imap-write", "fileserver-write", "calendar-write", "calendar-delete", "teams-write", "salesforce-write", "salesforce-delete"];

@@ -57,6 +57,7 @@ const ALL_TOOLSETS: Toolset[] = [
   "onedrive",
   "loop",
   "search",
+  "contacts",
   "users",
 ];
 

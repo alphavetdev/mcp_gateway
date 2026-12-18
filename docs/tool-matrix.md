@@ -7,9 +7,9 @@ Principle: **read broadly, write narrowly** - the WRITE surface is Outlook mail
 Salesforce Connected App is configured - Salesforce activity/record writes. Every
 outbound send and every Salesforce write is gated by `confirm=true`.
 
-Total tools: **161** (29 WRITE, 132 READ)
+Total tools: **166** (29 WRITE, 137 READ)
 
-Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-write (5), imap (5), imap-write (1), fileserver (5), fileserver-write (2), calendar (8), calendar-write (3), calendar-delete (1), teams (12), teams-write (3), meetings (7), meetings-org (5), onenote (18), sharepoint (13), onedrive (7), loop (2), search (2), users (12), vectory (12), salesforce (11), salesforce-write (6), salesforce-delete (1)
+Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-write (5), imap (5), imap-write (1), fileserver (5), fileserver-write (2), calendar (8), calendar-write (3), calendar-delete (1), teams (12), teams-write (3), meetings (7), meetings-org (5), onenote (18), sharepoint (13), onedrive (7), loop (2), search (2), contacts (5), users (12), vectory (12), salesforce (11), salesforce-write (6), salesforce-delete (1)
 
 | MCP tool | Toolset | R/W | HTTP | Endpoint (Graph v1.0 / Salesforce REST) | Delegated scopes | State | Capabilities |
 |---|---|---|---|---|---|---|---|
@@ -132,6 +132,11 @@ Toolsets: gateway (1), mail (7), shared-mail (5), mail-write (7), shared-mail-wr
 | `get-loop-component-content` | loop | READ | GET | `/drives/{driveId}/items/{itemId}/content` | Files.Read.All | enabled | content-download |
 | `search-m365` | search | READ | POST | `/search/query` | Mail.Read, Calendars.Read, Chat.Read, Sites.Read.All, Files.Read.All | enabled |  |
 | `search-people` | search | READ | GET | `/me/people` | People.Read | enabled | paginated, search |
+| `search-contacts` | contacts | READ | GET | `/me/contacts` | Contacts.Read | enabled |  |
+| `list-contacts` | contacts | READ | GET | `/me/contacts` | Contacts.Read | enabled | paginated |
+| `get-contact` | contacts | READ | GET | `/me/contacts/{contactId}` | Contacts.Read | enabled |  |
+| `list-contact-folders` | contacts | READ | GET | `/me/contactFolders` | Contacts.Read | enabled | paginated |
+| `list-contact-folder-contacts` | contacts | READ | GET | `/me/contactFolders/{folderId}/contacts` | Contacts.Read | enabled | paginated |
 | `list-users` | users | READ | GET | `/users` | User.Read.All | enabled | paginated |
 | `get-user` | users | READ | GET | `/users/{userIdOrUpn}` | User.Read.All | enabled |  |
 | `get-user-manager` | users | READ | GET | `/users/{userIdOrUpn}/manager` | User.Read.All | enabled |  |

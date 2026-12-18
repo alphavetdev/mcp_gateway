@@ -6,6 +6,7 @@ export const READ_SCOPES = [
   "User.Read",
   "User.ReadBasic.All",
   "People.Read",
+  "Contacts.Read",
   "Mail.Read",
   "Mail.Read.Shared",
   "Calendars.Read",
